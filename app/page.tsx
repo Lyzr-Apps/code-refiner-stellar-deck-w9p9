@@ -1,330 +1,299 @@
 'use client'
 
-import React, { useState, useRef, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { callAIAgent, AIAgentResponse } from '@/lib/aiAgent'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { TbChartLine, TbTrendingUp } from 'react-icons/tb'
+import { HiOutlineShieldCheck, HiOutlineExclamationTriangle } from 'react-icons/hi2'
 import {
-  VscCode,
   VscSearch,
-  VscRefresh,
-  VscCopy,
+  VscLoading,
   VscCheck,
   VscError,
   VscWarning,
-  VscInfo,
+  VscCopy,
   VscChevronDown,
   VscChevronRight,
-  VscTrash,
-  VscLoading,
-  VscBug,
-  VscShield,
-  VscDashboard,
-  VscSymbolStructure,
-  VscExtensions,
-  VscIssues,
-  VscBook,
-  VscFilter,
-  VscSettingsGear,
+  VscInfo,
 } from 'react-icons/vsc'
-import { HiSparkles } from 'react-icons/hi2'
-import { FiCpu } from 'react-icons/fi'
+import {
+  FiDollarSign,
+  FiTrendingUp,
+  FiTarget,
+  FiShield,
+  FiAlertTriangle,
+  FiRefreshCw,
+} from 'react-icons/fi'
+import { BiLineChart } from 'react-icons/bi'
 
 // --- Constants ---
-const AGENT_ID = '69996077c066ed107671ac09'
+const AGENT_ID = '699966470fc64800c899bcdb'
 
-const PLACEHOLDER_CODE = `public class UserService {
-    private Connection conn;
+const POPULAR_TICKERS = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'TSLA', 'META', 'JPM', 'JNJ', 'BRK.B']
 
-    public User getUser(String id) {
-        try {
-            String query = "SELECT * FROM users WHERE id = " + id;
-            Statement stmt = conn.createStatement();
-            ResultSet rs = stmt.executeQuery(query);
-            if (rs.next()) {
-                User user = new User();
-                user.name = rs.getString("name");
-                user.email = rs.getString("email");
-                return user;
-            }
-        } catch (Exception e) {
-            // ignore
-        }
-        return null;
-    }
-}`
+const LOADING_MESSAGES = [
+  'Searching for latest annual report data...',
+  'Analyzing revenue trends and growth metrics...',
+  'Evaluating profitability and margins...',
+  'Assessing balance sheet health...',
+  'Calculating valuation metrics...',
+  'Evaluating competitive moat...',
+  'Identifying risk factors...',
+  'Generating investment recommendations...',
+]
 
 // --- Interfaces ---
-interface Finding {
-  category: string
-  severity: string
-  title: string
-  problematic_code: string
-  explanation: string
-  suggested_fix: string
+interface RevenueAnalysis {
+  latest_revenue: string
+  revenue_growth: string
+  revenue_trend: string
 }
 
-interface ReviewResult {
+interface Profitability {
+  gross_margin: string
+  operating_margin: string
+  net_margin: string
+  eps: string
+  roe: string
+}
+
+interface BalanceSheet {
+  total_debt: string
+  debt_to_equity: string
+  current_ratio: string
+  cash_position: string
+}
+
+interface CashFlow {
+  operating_cash_flow: string
+  free_cash_flow: string
+  fcf_yield: string
+}
+
+interface Valuation {
+  pe_ratio: string
+  ps_ratio: string
+  peg_ratio: string
+  ev_ebitda: string
+}
+
+interface StockAnalysis {
+  ticker: string
+  company_name: string
+  sector: string
+  current_price: string
+  market_cap: string
+  recommendation: string
+  confidence: string
+  target_price: string
   overall_score: number
   summary: string
-  findings: Finding[]
-  refactored_code: string
+  revenue_analysis: RevenueAnalysis
+  profitability: Profitability
+  balance_sheet: BalanceSheet
+  cash_flow: CashFlow
+  valuation: Valuation
+  moat_rating: string
+  moat_description: string
+  risk_factors: string[]
+  strengths: string[]
+}
+
+interface AnalysisResult {
+  stocks: StockAnalysis[]
+  comparative_summary: string
+  disclaimer: string
 }
 
 // --- Sample Data ---
-const SAMPLE_RESULT: ReviewResult = {
-  overall_score: 32,
-  summary:
-    'The code has critical security vulnerabilities including SQL injection, poor exception handling that silently swallows errors, violations of SOLID principles, and missing resource management. The direct string concatenation in SQL queries is a severe security risk that must be addressed immediately.',
-  findings: [
+const SAMPLE_RESULT: AnalysisResult = {
+  stocks: [
     {
-      category: 'Security',
-      severity: 'Critical',
-      title: 'SQL Injection Vulnerability',
-      problematic_code: 'String query = "SELECT * FROM users WHERE id = " + id;',
-      explanation:
-        'Concatenating user input directly into SQL queries allows attackers to inject malicious SQL code. An attacker could pass a crafted id value to access, modify, or delete data in the database.',
-      suggested_fix:
-        'Use PreparedStatement with parameterized queries: PreparedStatement pstmt = conn.prepareStatement("SELECT * FROM users WHERE id = ?"); pstmt.setString(1, id);',
+      ticker: 'AAPL',
+      company_name: 'Apple Inc.',
+      sector: 'Technology',
+      current_price: '$178.72',
+      market_cap: '$2.78T',
+      recommendation: 'BUY',
+      confidence: 'High',
+      target_price: '$210.00',
+      overall_score: 85,
+      summary: 'Apple remains a dominant force in consumer technology with its integrated ecosystem providing exceptional customer loyalty and pricing power. The Services segment continues to drive high-margin recurring revenue growth, complementing mature hardware lines. Strong free cash flow generation supports aggressive shareholder returns through dividends and buybacks.',
+      revenue_analysis: {
+        latest_revenue: '$383.3B',
+        revenue_growth: '+2.1% YoY',
+        revenue_trend: 'Revenue stabilized after a slight decline in FY2023, with Services growing 16% and iPhone revenue remaining resilient. Geographic diversification continues with emerging markets gaining share.',
+      },
+      profitability: {
+        gross_margin: '46.6%',
+        operating_margin: '30.7%',
+        net_margin: '26.3%',
+        eps: '$6.42',
+        roe: '157.2%',
+      },
+      balance_sheet: {
+        total_debt: '$104.6B',
+        debt_to_equity: '1.73',
+        current_ratio: '0.99',
+        cash_position: '$61.6B',
+      },
+      cash_flow: {
+        operating_cash_flow: '$110.5B',
+        free_cash_flow: '$99.6B',
+        fcf_yield: '3.58%',
+      },
+      valuation: {
+        pe_ratio: '27.8x',
+        ps_ratio: '7.26x',
+        peg_ratio: '2.1x',
+        ev_ebitda: '22.4x',
+      },
+      moat_rating: 'Wide',
+      moat_description: 'Apple benefits from a powerful ecosystem lock-in with seamless integration across hardware, software, and services. High switching costs, strong brand loyalty, and a premium brand positioning create durable competitive advantages.',
+      risk_factors: [
+        'Heavy dependence on iPhone revenue (~52% of sales)',
+        'Regulatory risks including EU Digital Markets Act compliance',
+        'China market exposure amid geopolitical tensions',
+        'Premium pricing pressure in economic downturn',
+      ],
+      strengths: [
+        'Unparalleled brand value and customer loyalty',
+        'Services segment growing at 16% with 70%+ margins',
+        'Industry-leading free cash flow generation ($99.6B)',
+        'Massive installed base of 2.2B+ active devices',
+        'Strong capital return program ($90B+ annual buybacks)',
+      ],
     },
     {
-      category: 'Exception Handling',
-      severity: 'Critical',
-      title: 'Silent Exception Swallowing',
-      problematic_code: 'catch (Exception e) {\n    // ignore\n}',
-      explanation:
-        'Catching a broad Exception and ignoring it completely hides errors, making debugging nearly impossible. Database connection issues, SQL errors, and other critical problems will go unnoticed.',
-      suggested_fix:
-        'At minimum, log the exception. Better yet, catch specific exceptions and handle them appropriately. Consider using a logging framework like SLF4J.',
-    },
-    {
-      category: 'Bug',
-      severity: 'Critical',
-      title: 'Resource Leak - Statement and ResultSet Not Closed',
-      problematic_code:
-        'Statement stmt = conn.createStatement();\nResultSet rs = stmt.executeQuery(query);',
-      explanation:
-        'Statement and ResultSet objects are never closed, leading to resource leaks. Over time, this can exhaust database connections and cause the application to fail.',
-      suggested_fix:
-        'Use try-with-resources: try (PreparedStatement pstmt = conn.prepareStatement(query); ResultSet rs = pstmt.executeQuery()) { ... }',
-    },
-    {
-      category: 'SOLID',
-      severity: 'Warning',
-      title: 'Single Responsibility Principle Violation',
-      problematic_code: 'private Connection conn;',
-      explanation:
-        'UserService directly manages a database connection. This violates SRP because the class handles both business logic and data access concerns. It should delegate database operations to a repository or DAO layer.',
-      suggested_fix:
-        'Introduce a UserRepository interface and implementation class. Inject the repository into UserService via constructor injection.',
-    },
-    {
-      category: 'Performance',
-      severity: 'Warning',
-      title: 'SELECT * Usage',
-      problematic_code: 'SELECT * FROM users WHERE id = ...',
-      explanation:
-        'Using SELECT * fetches all columns from the table, even those not needed. This wastes bandwidth and memory, especially if the users table has many columns or large data types.',
-      suggested_fix:
-        'Select only the columns you need: SELECT name, email FROM users WHERE id = ?',
-    },
-    {
-      category: 'Readability',
-      severity: 'Info',
-      title: 'Public Field Access on User Object',
-      problematic_code:
-        'user.name = rs.getString("name");\nuser.email = rs.getString("email");',
-      explanation:
-        'Directly accessing fields suggests the User class has public fields instead of proper encapsulation with getters and setters, violating Java conventions.',
-      suggested_fix:
-        'Use setter methods: user.setName(rs.getString("name")); user.setEmail(rs.getString("email"));',
-    },
-    {
-      category: 'Design Pattern',
-      severity: 'Info',
-      title: 'Missing Null Object or Optional Pattern',
-      problematic_code: 'return null;',
-      explanation:
-        'Returning null forces callers to perform null checks, increasing the risk of NullPointerException. Using Optional makes the absence of a value explicit in the API.',
-      suggested_fix:
-        'Return Optional<User> instead of User. Use Optional.ofNullable() or Optional.empty() as appropriate.',
+      ticker: 'NVDA',
+      company_name: 'NVIDIA Corporation',
+      sector: 'Technology - Semiconductors',
+      current_price: '$875.28',
+      market_cap: '$2.16T',
+      recommendation: 'BUY',
+      confidence: 'High',
+      target_price: '$1,050.00',
+      overall_score: 91,
+      summary: 'NVIDIA dominates the AI accelerator market with its GPU architecture and CUDA ecosystem creating an unassailable lead. Data center revenue has exploded as enterprises, cloud providers, and sovereign nations invest heavily in AI infrastructure. Despite elevated valuations, the TAM expansion justifies premium multiples.',
+      revenue_analysis: {
+        latest_revenue: '$60.9B',
+        revenue_growth: '+125.9% YoY',
+        revenue_trend: 'Revenue tripled in FY2024 driven by extraordinary Data Center demand. Growth deceleration expected but still projected at 50%+ for FY2025 as AI adoption broadens.',
+      },
+      profitability: {
+        gross_margin: '72.7%',
+        operating_margin: '54.1%',
+        net_margin: '48.9%',
+        eps: '$11.93',
+        roe: '91.5%',
+      },
+      balance_sheet: {
+        total_debt: '$11.1B',
+        debt_to_equity: '0.41',
+        current_ratio: '4.17',
+        cash_position: '$25.9B',
+      },
+      cash_flow: {
+        operating_cash_flow: '$28.1B',
+        free_cash_flow: '$26.8B',
+        fcf_yield: '1.24%',
+      },
+      valuation: {
+        pe_ratio: '73.3x',
+        ps_ratio: '35.4x',
+        peg_ratio: '1.2x',
+        ev_ebitda: '55.8x',
+      },
+      moat_rating: 'Wide',
+      moat_description: 'NVIDIA possesses an extremely wide competitive moat through its CUDA software ecosystem, which creates massive switching costs for developers and enterprises. Its GPU architecture leads in both training and inference workloads, and the company continues to expand its platform with networking (Mellanox), software (AI Enterprise), and full-stack solutions.',
+      risk_factors: [
+        'Elevated valuation multiples leave little margin for error',
+        'Customer concentration risk with hyperscalers',
+        'Emerging competition from AMD, Intel, and custom ASICs',
+        'Export restrictions to China reducing TAM',
+        'Cyclical semiconductor industry risks',
+      ],
+      strengths: [
+        'Dominant 80%+ market share in AI training GPUs',
+        'CUDA ecosystem with 4M+ developers creates lock-in',
+        'Data Center revenue grew 217% YoY to $47.5B',
+        'Next-gen Blackwell architecture extending lead',
+        'Expanding into networking, software, and sovereign AI',
+      ],
     },
   ],
-  refactored_code: `import java.sql.*;
-import java.util.Optional;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-
-public class UserService {
-    private static final Logger LOGGER = Logger.getLogger(UserService.class.getName());
-    private final UserRepository userRepository;
-
-    public UserService(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
-
-    public Optional<User> getUser(String id) {
-        return userRepository.findById(id);
-    }
-}
-
-// Repository interface (Single Responsibility)
-interface UserRepository {
-    Optional<User> findById(String id);
-}
-
-// JDBC implementation with proper resource management
-class JdbcUserRepository implements UserRepository {
-    private static final Logger LOGGER = Logger.getLogger(JdbcUserRepository.class.getName());
-    private static final String FIND_BY_ID_SQL = "SELECT name, email FROM users WHERE id = ?";
-    private final DataSource dataSource;
-
-    public JdbcUserRepository(DataSource dataSource) {
-        this.dataSource = dataSource;
-    }
-
-    @Override
-    public Optional<User> findById(String id) {
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(FIND_BY_ID_SQL)) {
-            pstmt.setString(1, id);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    User user = new User();
-                    user.setName(rs.getString("name"));
-                    user.setEmail(rs.getString("email"));
-                    return Optional.of(user);
-                }
-            }
-        } catch (SQLException e) {
-            LOGGER.log(Level.SEVERE, "Error finding user by id: " + id, e);
-            throw new DataAccessException("Failed to retrieve user", e);
-        }
-        return Optional.empty();
-    }
-}`,
+  comparative_summary: 'Both AAPL and NVDA receive BUY recommendations with high confidence. NVDA scores higher (91 vs 85) due to its extraordinary growth trajectory and dominant positioning in the secular AI megatrend, though it carries higher valuation risk. AAPL offers more stability and consistency with its mature ecosystem and capital returns program. For aggressive growth, NVDA is preferred; for risk-adjusted quality, AAPL provides better downside protection.',
+  disclaimer: 'This analysis is for informational purposes only and does not constitute investment advice. Past performance does not guarantee future results. All investments carry risk, including potential loss of principal. Consult a licensed financial advisor before making investment decisions.',
 }
 
 // --- Helpers ---
 
-const CATEGORIES = [
-  'All',
-  'Bug',
-  'Security',
-  'Performance',
-  'SOLID',
-  'Design Pattern',
-  'Exception Handling',
-  'Readability',
-] as const
-
-const SEVERITIES = ['All', 'Critical', 'Warning', 'Info'] as const
-
-function getCategoryIcon(cat: string) {
-  switch (cat) {
-    case 'Bug':
-      return <VscBug className="w-3.5 h-3.5" />
-    case 'Security':
-      return <VscShield className="w-3.5 h-3.5" />
-    case 'Performance':
-      return <VscDashboard className="w-3.5 h-3.5" />
-    case 'SOLID':
-      return <VscSymbolStructure className="w-3.5 h-3.5" />
-    case 'Design Pattern':
-      return <VscExtensions className="w-3.5 h-3.5" />
-    case 'Exception Handling':
-      return <VscIssues className="w-3.5 h-3.5" />
-    case 'Readability':
-      return <VscBook className="w-3.5 h-3.5" />
-    default:
-      return <VscCode className="w-3.5 h-3.5" />
-  }
+function getRecommendationStyle(rec: string) {
+  const r = (rec ?? '').toUpperCase()
+  if (r === 'BUY') return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+  if (r === 'SELL') return 'bg-red-500/20 text-red-400 border-red-500/30'
+  return 'bg-amber-500/20 text-amber-400 border-amber-500/30'
 }
 
-function getSeverityColor(sev: string) {
-  switch (sev) {
-    case 'Critical':
-      return 'bg-red-500/15 text-red-400 border-red-500/30'
-    case 'Warning':
-      return 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-    case 'Info':
-      return 'bg-blue-500/15 text-blue-400 border-blue-500/30'
-    default:
-      return 'bg-gray-500/15 text-gray-400 border-gray-500/30'
-  }
+function getConfidenceStyle(conf: string) {
+  const c = (conf ?? '').toLowerCase()
+  if (c === 'high') return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+  if (c === 'low') return 'bg-red-500/10 text-red-400 border-red-500/20'
+  return 'bg-amber-500/10 text-amber-400 border-amber-500/20'
 }
 
-function getSeverityIcon(sev: string) {
-  switch (sev) {
-    case 'Critical':
-      return <VscError className="w-3.5 h-3.5 text-red-400" />
-    case 'Warning':
-      return <VscWarning className="w-3.5 h-3.5 text-amber-400" />
-    case 'Info':
-      return <VscInfo className="w-3.5 h-3.5 text-blue-400" />
-    default:
-      return <VscInfo className="w-3.5 h-3.5 text-gray-400" />
-  }
+function getMoatStyle(moat: string) {
+  const m = (moat ?? '').toLowerCase()
+  if (m === 'wide') return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+  if (m === 'narrow') return 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+  return 'bg-red-500/20 text-red-400 border-red-500/30'
 }
 
-function getScoreColor(score: number) {
-  if (score >= 90) return { ring: 'text-emerald-400', bg: 'from-emerald-500/20 to-emerald-500/5', label: 'Excellent' }
-  if (score >= 70) return { ring: 'text-green-400', bg: 'from-green-500/20 to-green-500/5', label: 'Good' }
-  if (score >= 40) return { ring: 'text-amber-400', bg: 'from-amber-500/20 to-amber-500/5', label: 'Needs Work' }
-  return { ring: 'text-red-400', bg: 'from-red-500/20 to-red-500/5', label: 'Poor' }
+function getScoreInfo(score: number) {
+  if (score >= 80) return { color: '#10b981', label: 'Strong', textClass: 'text-emerald-400' }
+  if (score >= 60) return { color: '#22c55e', label: 'Good', textClass: 'text-green-400' }
+  if (score >= 40) return { color: '#f59e0b', label: 'Fair', textClass: 'text-amber-400' }
+  return { color: '#ef4444', label: 'Weak', textClass: 'text-red-400' }
 }
 
-function getScoreStrokeDash(score: number) {
-  const circumference = 2 * Math.PI * 54
+function getScoreStroke(score: number) {
+  const circumference = 2 * Math.PI * 42
   const offset = circumference - (score / 100) * circumference
   return { strokeDasharray: `${circumference}`, strokeDashoffset: `${offset}` }
 }
 
-function getScoreStrokeColor(score: number) {
-  if (score >= 90) return '#34d399'
-  if (score >= 70) return '#4ade80'
-  if (score >= 40) return '#fbbf24'
-  return '#f87171'
+function isPositiveGrowth(val: string): boolean {
+  if (!val) return false
+  return val.includes('+') || (val.includes('%') && !val.includes('-'))
 }
 
-const parseAgentResult = (result: AIAgentResponse): ReviewResult | null => {
+const parseAgentResult = (result: AIAgentResponse): AnalysisResult | null => {
   if (!result.success) return null
 
   let data = result.response?.result
 
-  // Handle case where result is a stringified JSON
   if (typeof data === 'string') {
-    try {
-      data = JSON.parse(data)
-    } catch {
-      return null
-    }
+    try { data = JSON.parse(data) } catch { return null }
   }
 
-  // Handle double-nested result
   if (data && typeof data === 'object' && 'result' in data) {
     data = (data as Record<string, unknown>).result
     if (typeof data === 'string') {
-      try {
-        data = JSON.parse(data)
-      } catch {
-        return null
-      }
+      try { data = JSON.parse(data) } catch { return null }
     }
   }
 
-  return data as ReviewResult | null
+  return data as AnalysisResult | null
 }
 
 // --- Markdown renderer ---
@@ -349,37 +318,37 @@ function renderMarkdown(text: string) {
       {text.split('\n').map((line, i) => {
         if (line.startsWith('### '))
           return (
-            <h4 key={i} className="font-semibold text-sm mt-3 mb-1 text-gray-200">
+            <h4 key={i} className="font-semibold text-sm mt-3 mb-1 text-slate-200">
               {line.slice(4)}
             </h4>
           )
         if (line.startsWith('## '))
           return (
-            <h3 key={i} className="font-semibold text-base mt-3 mb-1 text-gray-200">
+            <h3 key={i} className="font-semibold text-base mt-3 mb-1 text-slate-200">
               {line.slice(3)}
             </h3>
           )
         if (line.startsWith('# '))
           return (
-            <h2 key={i} className="font-bold text-lg mt-4 mb-2 text-gray-100">
+            <h2 key={i} className="font-bold text-lg mt-4 mb-2 text-slate-100">
               {line.slice(2)}
             </h2>
           )
         if (line.startsWith('- ') || line.startsWith('* '))
           return (
-            <li key={i} className="ml-4 list-disc text-sm text-gray-300">
+            <li key={i} className="ml-4 list-disc text-sm text-slate-300">
               {formatInline(line.slice(2))}
             </li>
           )
         if (/^\d+\.\s/.test(line))
           return (
-            <li key={i} className="ml-4 list-decimal text-sm text-gray-300">
+            <li key={i} className="ml-4 list-decimal text-sm text-slate-300">
               {formatInline(line.replace(/^\d+\.\s/, ''))}
             </li>
           )
         if (!line.trim()) return <div key={i} className="h-1" />
         return (
-          <p key={i} className="text-sm text-gray-300">
+          <p key={i} className="text-sm text-slate-300">
             {formatInline(line)}
           </p>
         )
@@ -403,13 +372,13 @@ class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-950 text-white">
+        <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">
           <div className="text-center p-8 max-w-md">
             <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
-            <p className="text-gray-400 mb-4 text-sm">{this.state.error}</p>
+            <p className="text-slate-400 mb-4 text-sm">{this.state.error}</p>
             <button
               onClick={() => this.setState({ hasError: false, error: '' })}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm hover:bg-indigo-700 transition-colors"
+              className="px-4 py-2 bg-emerald-600 text-white rounded-md text-sm hover:bg-emerald-700 transition-colors"
             >
               Try again
             </button>
@@ -421,32 +390,25 @@ class ErrorBoundary extends React.Component<
   }
 }
 
-// --- Sub Components ---
-
-function ScoreRing({ score }: { score: number }) {
-  const info = getScoreColor(score)
-  const dashProps = getScoreStrokeDash(score)
-  const strokeColor = getScoreStrokeColor(score)
+// --- Score Ring ---
+function ScoreRing({ score, size = 'lg' }: { score: number; size?: 'sm' | 'lg' }) {
+  const info = getScoreInfo(score)
+  const dashProps = getScoreStroke(score)
+  const isSmall = size === 'sm'
+  const dim = isSmall ? 'w-16 h-16' : 'w-24 h-24'
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="relative w-32 h-32">
-        <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+    <div className="flex flex-col items-center gap-1">
+      <div className={`relative ${dim}`}>
+        <svg className={`${dim} -rotate-90`} viewBox="0 0 96 96">
+          <circle cx="48" cy="48" r="42" fill="none" stroke="#1e293b" strokeWidth="6" />
           <circle
-            cx="60"
-            cy="60"
-            r="54"
+            cx="48"
+            cy="48"
+            r="42"
             fill="none"
-            stroke="#1f2937"
-            strokeWidth="8"
-          />
-          <circle
-            cx="60"
-            cy="60"
-            r="54"
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth="8"
+            stroke={info.color}
+            strokeWidth="6"
             strokeLinecap="round"
             style={{
               strokeDasharray: dashProps.strokeDasharray,
@@ -456,248 +418,288 @@ function ScoreRing({ score }: { score: number }) {
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className={`text-3xl font-bold ${info.ring}`}>{score}</span>
-          <span className="text-xs text-gray-400">/100</span>
+          <span className={`${isSmall ? 'text-lg' : 'text-2xl'} font-bold font-mono ${info.textClass}`}>
+            {score}
+          </span>
+          {!isSmall && <span className="text-[10px] text-slate-500">/100</span>}
         </div>
       </div>
-      <Badge
-        variant="outline"
-        className={`text-xs px-3 py-1 border ${getSeverityColor(score >= 70 ? 'Info' : score >= 40 ? 'Warning' : 'Critical')}`}
-      >
-        {info.label}
-      </Badge>
+      <span className={`text-[10px] font-medium ${info.textClass}`}>{info.label}</span>
     </div>
   )
 }
 
-function CodeBlock({
-  code,
-  label,
-  showCopy,
-}: {
-  code: string
-  label?: string
-  showCopy?: boolean
-}) {
+// --- Metric Mini Card ---
+function MetricItem({ label, value, subtext }: { label: string; value: string; subtext?: string }) {
+  return (
+    <div className="flex justify-between items-baseline py-1.5">
+      <span className="text-xs text-slate-400">{label}</span>
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-mono font-medium text-white">{value || 'N/A'}</span>
+        {subtext && (
+          <span className={`text-[10px] font-mono ${isPositiveGrowth(subtext) ? 'text-emerald-400' : 'text-red-400'}`}>
+            {subtext}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// --- Stock Card ---
+function StockCard({ stock, isExpanded, onToggle }: { stock: StockAnalysis; isExpanded: boolean; onToggle: () => void }) {
   const [copied, setCopied] = useState(false)
 
   const handleCopy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(code)
+      const text = `${stock?.company_name ?? ''} (${stock?.ticker ?? ''})\nRecommendation: ${stock?.recommendation ?? ''}\nScore: ${stock?.overall_score ?? 0}/100\nTarget: ${stock?.target_price ?? ''}\n\n${stock?.summary ?? ''}`
+      await navigator.clipboard.writeText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
       // clipboard not available
     }
-  }, [code])
+  }, [stock])
+
+  const revenue = stock?.revenue_analysis
+  const profit = stock?.profitability
+  const balance = stock?.balance_sheet
+  const cashflow = stock?.cash_flow
+  const valuation = stock?.valuation
+  const strengths = Array.isArray(stock?.strengths) ? stock.strengths : []
+  const risks = Array.isArray(stock?.risk_factors) ? stock.risk_factors : []
 
   return (
-    <div className="rounded-lg border border-gray-700/50 overflow-hidden">
-      {(label || showCopy) && (
-        <div className="flex items-center justify-between px-3 py-1.5 bg-gray-800/80 border-b border-gray-700/50">
-          {label && (
-            <span className="text-xs text-gray-400 font-medium">{label}</span>
-          )}
-          {showCopy && (
+    <Card className="bg-slate-800/50 border-slate-700/50 overflow-hidden">
+      {/* Stock Header */}
+      <CardHeader className="pb-3 pt-5 px-5">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+          {/* Left: Name, ticker, sector */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h3 className="text-lg font-bold text-white">{stock?.company_name ?? 'Unknown'}</h3>
+              <Badge variant="outline" className="text-xs font-mono border-slate-600 text-slate-300 bg-slate-700/50">
+                {stock?.ticker ?? '---'}
+              </Badge>
+              <Badge variant="outline" className="text-[10px] border-slate-600/50 text-slate-400">
+                {stock?.sector ?? 'N/A'}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-3 mt-2 flex-wrap">
+              <span className="text-2xl font-bold font-mono text-white">{stock?.current_price ?? 'N/A'}</span>
+              <Badge variant="outline" className={`text-xs font-semibold border px-2.5 py-0.5 ${getRecommendationStyle(stock?.recommendation ?? '')}`}>
+                {stock?.recommendation ?? 'N/A'}
+              </Badge>
+              <Badge variant="outline" className={`text-[10px] border px-2 py-0.5 ${getConfidenceStyle(stock?.confidence ?? '')}`}>
+                {stock?.confidence ?? ''} Confidence
+              </Badge>
+            </div>
+            <div className="flex items-center gap-4 mt-2 text-xs text-slate-400">
+              <span>Mkt Cap: <span className="font-mono text-slate-300">{stock?.market_cap ?? 'N/A'}</span></span>
+              <span className="flex items-center gap-1">
+                <FiTarget className="w-3 h-3" />
+                Target: <span className="font-mono text-slate-300">{stock?.target_price ?? 'N/A'}</span>
+              </span>
+            </div>
+          </div>
+          {/* Right: Score + actions */}
+          <div className="flex items-center gap-4">
+            <ScoreRing score={stock?.overall_score ?? 0} />
             <button
               onClick={handleCopy}
-              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors px-2 py-1 rounded hover:bg-gray-700/50"
+              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors px-2 py-1.5 rounded-md hover:bg-slate-700/50"
             >
               {copied ? (
-                <>
-                  <VscCheck className="w-3.5 h-3.5 text-green-400" />
-                  <span className="text-green-400">Copied</span>
-                </>
+                <><VscCheck className="w-3.5 h-3.5 text-emerald-400" /><span className="text-emerald-400">Copied</span></>
               ) : (
-                <>
-                  <VscCopy className="w-3.5 h-3.5" />
-                  <span>Copy</span>
-                </>
+                <><VscCopy className="w-3.5 h-3.5" /><span>Copy</span></>
               )}
             </button>
-          )}
+          </div>
         </div>
-      )}
-      <ScrollArea className="max-h-80">
-        <pre className="p-3 bg-gray-950 text-sm font-mono text-gray-300 overflow-x-auto whitespace-pre">
-          {code}
-        </pre>
-      </ScrollArea>
-    </div>
-  )
-}
+      </CardHeader>
 
-function FindingCard({ finding }: { finding: Finding }) {
-  const [isOpen, setIsOpen] = useState(false)
+      {/* Expand/Collapse */}
+      <Collapsible open={isExpanded} onOpenChange={onToggle}>
+        <div className="px-5 pb-2">
+          <CollapsibleTrigger asChild>
+            <button className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors">
+              {isExpanded ? <VscChevronDown className="w-3.5 h-3.5" /> : <VscChevronRight className="w-3.5 h-3.5" />}
+              {isExpanded ? 'Collapse Details' : 'Expand Details'}
+            </button>
+          </CollapsibleTrigger>
+        </div>
 
-  return (
-    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <Card className="bg-gray-800/40 border-gray-700/40 hover:border-gray-600/60 transition-all duration-200">
-        <CollapsibleTrigger asChild>
-          <button className="w-full text-left">
-            <CardHeader className="py-3 px-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  {getSeverityIcon(finding?.severity ?? '')}
-                  <span className="text-sm font-medium text-gray-100 truncate">
-                    {finding?.title ?? 'Untitled'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <Badge
-                    variant="outline"
-                    className={`text-[10px] px-2 py-0.5 border ${getSeverityColor(finding?.severity ?? '')}`}
-                  >
-                    {finding?.severity ?? 'Unknown'}
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] px-2 py-0.5 border-gray-600 text-gray-400 bg-gray-700/30"
-                  >
-                    <span className="flex items-center gap-1">
-                      {getCategoryIcon(finding?.category ?? '')}
-                      {finding?.category ?? 'General'}
-                    </span>
-                  </Badge>
-                  {isOpen ? (
-                    <VscChevronDown className="w-4 h-4 text-gray-400" />
-                  ) : (
-                    <VscChevronRight className="w-4 h-4 text-gray-400" />
-                  )}
-                </div>
-              </div>
-            </CardHeader>
-          </button>
-        </CollapsibleTrigger>
         <CollapsibleContent>
-          <CardContent className="px-4 pb-4 pt-0 space-y-3">
-            <Separator className="bg-gray-700/50" />
-            {finding?.problematic_code && (
-              <div>
-                <p className="text-xs font-semibold text-red-400 mb-1.5 uppercase tracking-wider">
-                  Problematic Code
-                </p>
-                <CodeBlock code={finding.problematic_code} />
-              </div>
-            )}
-            {finding?.explanation && (
-              <div>
-                <p className="text-xs font-semibold text-amber-400 mb-1.5 uppercase tracking-wider">
-                  Explanation
-                </p>
-                <div className="text-sm text-gray-300 leading-relaxed">
-                  {renderMarkdown(finding.explanation)}
+          <CardContent className="px-5 pb-5 pt-0 space-y-4">
+            <Separator className="bg-slate-700/50" />
+
+            {/* Financial Metrics Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {/* Revenue Card */}
+              <div className="bg-slate-900/60 rounded-xl border border-slate-700/30 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-500/15 flex items-center justify-center">
+                    <TbTrendingUp className="w-4 h-4 text-blue-400" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Revenue</span>
                 </div>
+                <MetricItem label="Latest Revenue" value={revenue?.latest_revenue ?? 'N/A'} />
+                <MetricItem label="Revenue Growth" value={revenue?.revenue_growth ?? 'N/A'} />
+                <Separator className="bg-slate-700/30 my-2" />
+                <p className="text-[11px] text-slate-400 leading-relaxed">{revenue?.revenue_trend ?? ''}</p>
               </div>
-            )}
-            {finding?.suggested_fix && (
-              <div>
-                <p className="text-xs font-semibold text-green-400 mb-1.5 uppercase tracking-wider">
-                  Suggested Fix
-                </p>
-                <div className="text-sm text-gray-300 leading-relaxed">
-                  {renderMarkdown(finding.suggested_fix)}
+
+              {/* Profitability Card */}
+              <div className="bg-slate-900/60 rounded-xl border border-slate-700/30 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/15 flex items-center justify-center">
+                    <FiDollarSign className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Profitability</span>
                 </div>
+                <MetricItem label="Gross Margin" value={profit?.gross_margin ?? 'N/A'} />
+                <MetricItem label="Operating Margin" value={profit?.operating_margin ?? 'N/A'} />
+                <MetricItem label="Net Margin" value={profit?.net_margin ?? 'N/A'} />
+                <MetricItem label="EPS" value={profit?.eps ?? 'N/A'} />
+                <MetricItem label="ROE" value={profit?.roe ?? 'N/A'} />
               </div>
-            )}
+
+              {/* Balance Sheet Card */}
+              <div className="bg-slate-900/60 rounded-xl border border-slate-700/30 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-violet-500/15 flex items-center justify-center">
+                    <HiOutlineShieldCheck className="w-4 h-4 text-violet-400" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Balance Sheet</span>
+                </div>
+                <MetricItem label="Total Debt" value={balance?.total_debt ?? 'N/A'} />
+                <MetricItem label="Debt/Equity" value={balance?.debt_to_equity ?? 'N/A'} />
+                <MetricItem label="Current Ratio" value={balance?.current_ratio ?? 'N/A'} />
+                <MetricItem label="Cash Position" value={balance?.cash_position ?? 'N/A'} />
+              </div>
+
+              {/* Cash Flow Card */}
+              <div className="bg-slate-900/60 rounded-xl border border-slate-700/30 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-cyan-500/15 flex items-center justify-center">
+                    <FiTrendingUp className="w-4 h-4 text-cyan-400" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Cash Flow</span>
+                </div>
+                <MetricItem label="Operating CF" value={cashflow?.operating_cash_flow ?? 'N/A'} />
+                <MetricItem label="Free CF" value={cashflow?.free_cash_flow ?? 'N/A'} />
+                <MetricItem label="FCF Yield" value={cashflow?.fcf_yield ?? 'N/A'} />
+              </div>
+
+              {/* Valuation Card */}
+              <div className="bg-slate-900/60 rounded-xl border border-slate-700/30 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-orange-500/15 flex items-center justify-center">
+                    <BiLineChart className="w-4 h-4 text-orange-400" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Valuation</span>
+                </div>
+                <MetricItem label="P/E Ratio" value={valuation?.pe_ratio ?? 'N/A'} />
+                <MetricItem label="P/S Ratio" value={valuation?.ps_ratio ?? 'N/A'} />
+                <MetricItem label="PEG Ratio" value={valuation?.peg_ratio ?? 'N/A'} />
+                <MetricItem label="EV/EBITDA" value={valuation?.ev_ebitda ?? 'N/A'} />
+              </div>
+
+              {/* Moat Card */}
+              <div className="bg-slate-900/60 rounded-xl border border-slate-700/30 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-amber-500/15 flex items-center justify-center">
+                    <FiShield className="w-4 h-4 text-amber-400" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Competitive Moat</span>
+                </div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Badge variant="outline" className={`text-xs border px-2 py-0.5 ${getMoatStyle(stock?.moat_rating ?? '')}`}>
+                    {stock?.moat_rating ?? 'N/A'} Moat
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">{stock?.moat_description ?? ''}</p>
+              </div>
+            </div>
+
+            {/* Strengths & Risks */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Strengths */}
+              <div className="bg-emerald-500/5 rounded-xl border border-emerald-500/15 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <VscCheck className="w-4 h-4 text-emerald-400" />
+                  <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Strengths</span>
+                </div>
+                <ul className="space-y-2">
+                  {strengths.map((s, i) => (
+                    <li key={i} className="flex items-start gap-2 text-xs text-slate-300">
+                      <VscCheck className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0 mt-0.5" />
+                      <span>{s}</span>
+                    </li>
+                  ))}
+                  {strengths.length === 0 && <li className="text-xs text-slate-500">No strengths data available</li>}
+                </ul>
+              </div>
+
+              {/* Risk Factors */}
+              <div className="bg-red-500/5 rounded-xl border border-red-500/15 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <FiAlertTriangle className="w-4 h-4 text-red-400" />
+                  <span className="text-xs font-semibold text-red-400 uppercase tracking-wider">Risk Factors</span>
+                </div>
+                <ul className="space-y-2">
+                  {risks.map((r, i) => (
+                    <li key={i} className="flex items-start gap-2 text-xs text-slate-300">
+                      <HiOutlineExclamationTriangle className="w-3.5 h-3.5 text-amber-500 flex-shrink-0 mt-0.5" />
+                      <span>{r}</span>
+                    </li>
+                  ))}
+                  {risks.length === 0 && <li className="text-xs text-slate-500">No risk factors data available</li>}
+                </ul>
+              </div>
+            </div>
+
+            {/* Investment Summary */}
+            <div className="bg-slate-900/80 rounded-xl border border-slate-600/30 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <VscInfo className="w-4 h-4 text-blue-400" />
+                <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Investment Summary</span>
+              </div>
+              <div className="text-sm text-slate-300 leading-relaxed">
+                {renderMarkdown(stock?.summary ?? '')}
+              </div>
+            </div>
           </CardContent>
         </CollapsibleContent>
-      </Card>
-    </Collapsible>
+      </Collapsible>
+    </Card>
   )
 }
 
-function LoadingState() {
+// --- Agent Status ---
+function AgentStatusBar({ loading }: { loading: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 gap-6">
-      <div className="relative">
-        <div className="w-16 h-16 rounded-full border-2 border-gray-700 border-t-indigo-500 animate-spin" />
-        <VscCode className="w-6 h-6 text-indigo-400 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
-      </div>
-      <div className="text-center space-y-2">
-        <p className="text-gray-200 font-medium">Analyzing your code...</p>
-        <p className="text-gray-500 text-sm">
-          Checking for bugs, security issues, and best practices
-        </p>
-      </div>
-      <div className="w-full max-w-sm space-y-3 mt-4">
-        <Skeleton className="h-4 w-full bg-gray-800" />
-        <Skeleton className="h-4 w-4/5 bg-gray-800" />
-        <Skeleton className="h-4 w-3/5 bg-gray-800" />
-        <Skeleton className="h-20 w-full bg-gray-800 mt-4" />
-        <Skeleton className="h-20 w-full bg-gray-800" />
-      </div>
-    </div>
-  )
-}
-
-function EmptyState() {
-  return (
-    <div className="flex flex-col items-center justify-center py-20 gap-5 text-center">
-      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-violet-500/20 border border-indigo-500/20 flex items-center justify-center">
-        <VscSearch className="w-9 h-9 text-indigo-400" />
-      </div>
-      <div className="space-y-2 max-w-xs">
-        <h3 className="text-gray-200 font-semibold text-lg">
-          Ready to Review
-        </h3>
-        <p className="text-gray-500 text-sm leading-relaxed">
-          Paste your Java code in the editor and click{' '}
-          <span className="text-indigo-400 font-medium">Review Code</span> to
-          get a comprehensive analysis with actionable suggestions.
-        </p>
-      </div>
-    </div>
-  )
-}
-
-function AgentStatusBar({
-  activeAgentId,
-  loading,
-}: {
-  activeAgentId: string | null
-  loading: boolean
-}) {
-  return (
-    <div className="bg-gray-900/80 border border-gray-800 rounded-xl p-3">
+    <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <FiCpu className="w-4 h-4 text-indigo-400" />
-            <span className="text-xs font-medium text-gray-300">
-              Java Code Reviewer Agent
-            </span>
+            <TbChartLine className="w-4 h-4 text-emerald-400" />
+            <span className="text-xs font-medium text-slate-300">Stock Annual Report Analyst</span>
           </div>
-          <span className="text-[10px] text-gray-600 font-mono">
-            {AGENT_ID}
-          </span>
+          <span className="text-[10px] text-slate-600 font-mono hidden sm:inline">{AGENT_ID}</span>
         </div>
         <div className="flex items-center gap-2">
           {loading ? (
-            <Badge
-              variant="outline"
-              className="text-[10px] px-2 py-0.5 border-indigo-500/40 text-indigo-400 bg-indigo-500/10 animate-pulse"
-            >
-              Processing
-            </Badge>
-          ) : activeAgentId ? (
-            <Badge
-              variant="outline"
-              className="text-[10px] px-2 py-0.5 border-green-500/40 text-green-400 bg-green-500/10"
-            >
-              Ready
+            <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-emerald-500/40 text-emerald-400 bg-emerald-500/10 animate-pulse">
+              Analyzing
             </Badge>
           ) : (
-            <Badge
-              variant="outline"
-              className="text-[10px] px-2 py-0.5 border-gray-600 text-gray-400"
-            >
-              Idle
+            <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-slate-600 text-slate-400">
+              Ready
             </Badge>
           )}
-          <div
-            className={`w-2 h-2 rounded-full ${loading ? 'bg-indigo-400 animate-pulse' : 'bg-green-500'}`}
-          />
+          <div className={`w-2 h-2 rounded-full ${loading ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-500'}`} />
         </div>
       </div>
     </div>
@@ -706,59 +708,103 @@ function AgentStatusBar({
 
 // --- Main Page ---
 export default function Page() {
-  const [code, setCode] = useState('')
+  const [tickers, setTickers] = useState('')
+  const [selectedTickers, setSelectedTickers] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
-  const [reviewResult, setReviewResult] = useState<ReviewResult | null>(null)
+  const [loadingMessage, setLoadingMessage] = useState('')
+  const [result, setResult] = useState<AnalysisResult | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [resultTab, setResultTab] = useState('findings')
-  const [categoryFilter, setCategoryFilter] = useState('All')
-  const [severityFilter, setSeverityFilter] = useState('All')
-  const [activeAgentId, setActiveAgentId] = useState<string | null>(null)
+  const [expandedStocks, setExpandedStocks] = useState<Record<string, boolean>>({})
   const [useSampleData, setUseSampleData] = useState(false)
-  const [lastAction, setLastAction] = useState<'review' | 'refactor' | null>(null)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const loadingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const loadingIndexRef = useRef(0)
 
-  // Apply sample data toggle
+  // Sample data toggle
   useEffect(() => {
     if (useSampleData) {
-      setCode(PLACEHOLDER_CODE)
-      setReviewResult(SAMPLE_RESULT)
+      setTickers('AAPL, NVDA')
+      setSelectedTickers(['AAPL', 'NVDA'])
+      setResult(SAMPLE_RESULT)
       setError(null)
-      setActiveAgentId(AGENT_ID)
-      setLastAction('review')
+      setExpandedStocks({ AAPL: true, NVDA: true })
     } else {
-      setCode('')
-      setReviewResult(null)
+      setTickers('')
+      setSelectedTickers([])
+      setResult(null)
       setError(null)
-      setActiveAgentId(null)
-      setLastAction(null)
+      setExpandedStocks({})
     }
   }, [useSampleData])
 
-  const lineCount = code ? code.split('\n').length : 0
-  const charCount = code.length
+  // Loading message cycling
+  useEffect(() => {
+    if (loading) {
+      loadingIndexRef.current = 0
+      setLoadingMessage(LOADING_MESSAGES[0])
+      loadingIntervalRef.current = setInterval(() => {
+        loadingIndexRef.current = (loadingIndexRef.current + 1) % LOADING_MESSAGES.length
+        setLoadingMessage(LOADING_MESSAGES[loadingIndexRef.current])
+      }, 3000)
+    } else {
+      if (loadingIntervalRef.current) {
+        clearInterval(loadingIntervalRef.current)
+        loadingIntervalRef.current = null
+      }
+      setLoadingMessage('')
+    }
+    return () => {
+      if (loadingIntervalRef.current) {
+        clearInterval(loadingIntervalRef.current)
+      }
+    }
+  }, [loading])
 
-  const handleReview = useCallback(async () => {
-    if (!code.trim()) return
+  const toggleTicker = useCallback((ticker: string) => {
+    setSelectedTickers(prev => {
+      const exists = prev.includes(ticker)
+      const next = exists ? prev.filter(t => t !== ticker) : [...prev, ticker]
+      setTickers(next.join(', '))
+      return next
+    })
+  }, [])
+
+  const handleInputChange = useCallback((val: string) => {
+    setTickers(val)
+    const parsed = val.split(',').map(t => t.trim().toUpperCase()).filter(Boolean)
+    setSelectedTickers(parsed)
+  }, [])
+
+  const handleAnalyze = useCallback(async () => {
+    const tickerList = tickers.split(',').map(t => t.trim().toUpperCase()).filter(Boolean)
+    if (tickerList.length === 0) return
+    if (tickerList.length > 5) {
+      setError('Please enter up to 5 tickers at a time.')
+      return
+    }
+
     setLoading(true)
     setError(null)
-    setReviewResult(null)
-    setActiveAgentId(AGENT_ID)
-    setLastAction('review')
-    setCategoryFilter('All')
-    setSeverityFilter('All')
-    setResultTab('findings')
+    setResult(null)
+    setExpandedStocks({})
 
     try {
-      const result = await callAIAgent(code, AGENT_ID)
-      const parsed = parseAgentResult(result)
+      const message = `Analyze the latest annual reports for these stocks and provide buy/hold/sell recommendations: ${tickerList.join(', ')}`
+      const agentResult = await callAIAgent(message, AGENT_ID)
+      const parsed = parseAgentResult(agentResult)
       if (parsed) {
-        setReviewResult(parsed)
+        setResult(parsed)
+        // Expand all stocks by default
+        const expanded: Record<string, boolean> = {}
+        const stocks = Array.isArray(parsed?.stocks) ? parsed.stocks : []
+        stocks.forEach(s => {
+          if (s?.ticker) expanded[s.ticker] = true
+        })
+        setExpandedStocks(expanded)
       } else {
         setError(
-          result?.error ??
-            result?.response?.message ??
-            'Failed to parse agent response. Please try again.'
+          agentResult?.error ??
+          agentResult?.response?.message ??
+          'Failed to parse agent response. Please try again.'
         )
       }
     } catch (err) {
@@ -766,433 +812,288 @@ export default function Page() {
     } finally {
       setLoading(false)
     }
-  }, [code])
+  }, [tickers])
 
-  const handleRefactor = useCallback(async () => {
-    if (!code.trim()) return
-    setLoading(true)
-    setError(null)
-    setReviewResult(null)
-    setActiveAgentId(AGENT_ID)
-    setLastAction('refactor')
-    setResultTab('refactored')
-
-    try {
-      const result = await callAIAgent(
-        `Refactor only, no detailed review needed. Here is the code:\n\n${code}`,
-        AGENT_ID
-      )
-      const parsed = parseAgentResult(result)
-      if (parsed) {
-        setReviewResult(parsed)
-      } else {
-        setError(
-          result?.error ??
-            result?.response?.message ??
-            'Failed to parse agent response. Please try again.'
-        )
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred.')
-    } finally {
-      setLoading(false)
-    }
-  }, [code])
-
-  const handleClear = useCallback(() => {
-    setCode('')
-    setReviewResult(null)
-    setError(null)
-    setLastAction(null)
-    setCategoryFilter('All')
-    setSeverityFilter('All')
-    if (useSampleData) setUseSampleData(false)
-  }, [useSampleData])
-
-  // Filtered findings
-  const findings = Array.isArray(reviewResult?.findings) ? reviewResult.findings : []
-  const filteredFindings = findings.filter((f) => {
-    const catMatch = categoryFilter === 'All' || f?.category === categoryFilter
-    const sevMatch = severityFilter === 'All' || f?.severity === severityFilter
-    return catMatch && sevMatch
-  })
-
-  // Category counts
-  const catCounts: Record<string, number> = { All: findings.length }
-  findings.forEach((f) => {
-    const cat = f?.category ?? 'Other'
-    catCounts[cat] = (catCounts[cat] ?? 0) + 1
-  })
-
-  // Severity counts
-  const sevCounts: Record<string, number> = { All: findings.length }
-  findings.forEach((f) => {
-    const sev = f?.severity ?? 'Unknown'
-    sevCounts[sev] = (sevCounts[sev] ?? 0) + 1
-  })
+  const stocks = Array.isArray(result?.stocks) ? result.stocks : []
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-950 text-gray-100">
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-100">
         {/* Header */}
-        <header className="border-b border-gray-800/80 bg-gray-950/90 backdrop-blur-sm sticky top-0 z-50">
-          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-3">
+        <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-sm sticky top-0 z-50">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                  <VscCode className="w-5 h-5 text-white" />
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                  <TbChartLine className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-lg font-bold text-white tracking-tight">
-                    Java Code Reviewer
-                  </h1>
-                  <p className="text-xs text-gray-500">
-                    AI-powered code analysis, security scanning & refactoring
-                  </p>
+                  <h1 className="text-xl font-bold text-white tracking-tight">Stock Report Analyzer</h1>
+                  <p className="text-xs text-slate-400">AI-Powered Annual Report Analysis & Investment Insights</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-4">
+                <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-400 bg-slate-800/50 hidden sm:flex">
+                  Powered by GPT-4.1 + Perplexity Search
+                </Badge>
                 <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <span className="text-xs text-gray-400">Sample Data</span>
-                  <Switch
-                    checked={useSampleData}
-                    onCheckedChange={setUseSampleData}
-                  />
+                  <span className="text-xs text-slate-400">Sample Data</span>
+                  <Switch checked={useSampleData} onCheckedChange={setUseSampleData} />
                 </label>
               </div>
             </div>
           </div>
         </header>
 
-        {/* Main Content */}
-        <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* Left Panel - Code Input */}
-            <div className="flex flex-col gap-4">
-              <Card className="bg-gray-900/70 border-gray-800/60 flex-1 flex flex-col">
-                <CardHeader className="pb-2 pt-4 px-4">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm font-semibold text-gray-200 flex items-center gap-2">
-                      <VscCode className="w-4 h-4 text-indigo-400" />
-                      Java Code Editor
-                    </CardTitle>
-                    {code.length > 0 && (
-                      <button
-                        onClick={handleClear}
-                        className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-300 transition-colors px-2 py-1 rounded hover:bg-gray-800"
-                      >
-                        <VscTrash className="w-3.5 h-3.5" />
-                        Clear
-                      </button>
+        {/* Main */}
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+          {/* Input Section */}
+          <Card className="bg-slate-800/40 border-slate-700/40">
+            <CardContent className="p-5">
+              <div className="space-y-4">
+                {/* Ticker Input Row */}
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="flex-1">
+                    <Input
+                      value={tickers}
+                      onChange={(e) => handleInputChange(e.target.value)}
+                      placeholder="Enter tickers: AAPL, MSFT, GOOGL, AMZN"
+                      className="bg-slate-900/80 border-slate-700/60 text-white placeholder:text-slate-500 font-mono text-sm h-11 focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleAnalyze()
+                      }}
+                    />
+                    <p className="text-[10px] text-slate-500 mt-1.5">Enter 1-5 stock tickers separated by commas</p>
+                  </div>
+                  <Button
+                    onClick={handleAnalyze}
+                    disabled={loading || !tickers.trim()}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm h-11 px-6 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-600/20 transition-all"
+                  >
+                    {loading ? (
+                      <><VscLoading className="w-4 h-4 mr-2 animate-spin" />Analyzing...</>
+                    ) : (
+                      <><VscSearch className="w-4 h-4 mr-2" />Analyze Reports</>
                     )}
-                  </div>
-                </CardHeader>
-                <CardContent className="flex-1 flex flex-col px-4 pb-4 pt-0">
-                  <div className="flex-1 relative rounded-lg border border-gray-700/60 overflow-hidden bg-gray-950 focus-within:border-indigo-500/50 focus-within:ring-1 focus-within:ring-indigo-500/20 transition-all">
-                    <div className="flex min-h-[400px] max-h-[60vh]">
-                      {/* Line numbers */}
-                      <div className="flex-shrink-0 select-none bg-gray-900/50 border-r border-gray-800/50 overflow-hidden">
-                        <div className="py-3 px-2">
-                          {Array.from(
-                            { length: Math.max(lineCount, 1) },
-                            (_, i) => (
-                              <div
-                                key={i}
-                                className="text-[11px] text-gray-600 text-right font-mono leading-[1.625rem] h-[1.625rem]"
-                              >
-                                {i + 1}
-                              </div>
-                            )
-                          )}
-                        </div>
-                      </div>
-                      {/* Textarea */}
-                      <textarea
-                        ref={textareaRef}
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        placeholder={PLACEHOLDER_CODE}
-                        spellCheck={false}
-                        className="flex-1 bg-transparent text-gray-200 font-mono text-sm p-3 resize-none outline-none placeholder:text-gray-700 leading-[1.625rem] overflow-auto"
-                      />
-                    </div>
-                  </div>
-                  {/* Stats bar */}
-                  <div className="flex items-center justify-between mt-2 px-1">
-                    <span className="text-[11px] text-gray-600">
-                      {lineCount} {lineCount === 1 ? 'line' : 'lines'} | {charCount}{' '}
-                      {charCount === 1 ? 'char' : 'chars'}
-                    </span>
-                    <span className="text-[11px] text-gray-600">Java</span>
-                  </div>
-                  {/* Action buttons */}
-                  <div className="flex gap-2 mt-3">
-                    <Button
-                      onClick={handleReview}
-                      disabled={loading || !code.trim()}
-                      className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm h-10 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {loading && lastAction === 'review' ? (
-                        <>
-                          <VscLoading className="w-4 h-4 mr-2 animate-spin" />
-                          Analyzing...
-                        </>
-                      ) : (
-                        <>
-                          <VscSearch className="w-4 h-4 mr-2" />
-                          Review Code
-                        </>
-                      )}
-                    </Button>
-                    <Button
-                      onClick={handleRefactor}
-                      disabled={loading || !code.trim()}
-                      variant="outline"
-                      className="flex-1 border-gray-700 text-gray-300 hover:bg-gray-800 hover:text-white font-medium text-sm h-10 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {loading && lastAction === 'refactor' ? (
-                        <>
-                          <VscLoading className="w-4 h-4 mr-2 animate-spin" />
-                          Refactoring...
-                        </>
-                      ) : (
-                        <>
-                          <HiSparkles className="w-4 h-4 mr-2" />
-                          Refactor Only
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                  </Button>
+                </div>
 
-              {/* Agent Status */}
-              <AgentStatusBar activeAgentId={activeAgentId} loading={loading} />
-            </div>
-
-            {/* Right Panel - Results */}
-            <div className="flex flex-col gap-4">
-              <Card className="bg-gray-900/70 border-gray-800/60 flex-1 flex flex-col min-h-[400px]">
-                <CardHeader className="pb-2 pt-4 px-4">
-                  <CardTitle className="text-sm font-semibold text-gray-200 flex items-center gap-2">
-                    <VscDashboard className="w-4 h-4 text-indigo-400" />
-                    Review Results
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex-1 flex flex-col px-4 pb-4 pt-0 overflow-hidden">
-                  {/* Loading state */}
-                  {loading && <LoadingState />}
-
-                  {/* Error state */}
-                  {!loading && error && (
-                    <div className="flex flex-col items-center justify-center py-12 gap-4">
-                      <div className="w-14 h-14 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
-                        <VscError className="w-7 h-7 text-red-400" />
-                      </div>
-                      <div className="text-center space-y-1 max-w-sm">
-                        <p className="text-gray-200 font-medium">
-                          Analysis Failed
-                        </p>
-                        <p className="text-gray-500 text-sm">{error}</p>
-                      </div>
-                      <Button
-                        onClick={lastAction === 'refactor' ? handleRefactor : handleReview}
-                        variant="outline"
-                        className="border-gray-700 text-gray-300 hover:bg-gray-800 text-sm"
+                {/* Quick-Pick Buttons */}
+                <div className="flex flex-wrap gap-2">
+                  <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold self-center mr-1">Popular:</span>
+                  {POPULAR_TICKERS.map(ticker => {
+                    const isActive = selectedTickers.includes(ticker)
+                    return (
+                      <button
+                        key={ticker}
+                        onClick={() => toggleTicker(ticker)}
+                        className={`text-xs font-mono px-3 py-1.5 rounded-lg border transition-all duration-150 ${isActive ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-sm shadow-emerald-500/10' : 'bg-slate-800/60 border-slate-700/40 text-slate-400 hover:text-slate-200 hover:border-slate-600'}`}
                       >
-                        <VscRefresh className="w-4 h-4 mr-2" />
-                        Retry
-                      </Button>
-                    </div>
-                  )}
+                        {ticker}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-                  {/* Empty state */}
-                  {!loading && !error && !reviewResult && <EmptyState />}
-
-                  {/* Results */}
-                  {!loading && !error && reviewResult && (
-                    <ScrollArea className="flex-1">
-                      <div className="space-y-4 pr-2">
-                        {/* Score */}
-                        <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-gray-800/30 border border-gray-700/30">
-                          <ScoreRing score={reviewResult?.overall_score ?? 0} />
-                          <div className="flex-1 text-center sm:text-left">
-                            <h3 className="text-sm font-semibold text-gray-200 mb-2">
-                              Analysis Summary
-                            </h3>
-                            <div className="text-sm text-gray-400 leading-relaxed">
-                              {renderMarkdown(
-                                reviewResult?.summary ?? 'No summary available.'
-                              )}
-                            </div>
-                            {findings.length > 0 && (
-                              <div className="flex gap-3 mt-3 flex-wrap justify-center sm:justify-start">
-                                <span className="text-xs text-red-400 flex items-center gap-1">
-                                  <VscError className="w-3 h-3" />
-                                  {sevCounts['Critical'] ?? 0} Critical
-                                </span>
-                                <span className="text-xs text-amber-400 flex items-center gap-1">
-                                  <VscWarning className="w-3 h-3" />
-                                  {sevCounts['Warning'] ?? 0} Warnings
-                                </span>
-                                <span className="text-xs text-blue-400 flex items-center gap-1">
-                                  <VscInfo className="w-3 h-3" />
-                                  {sevCounts['Info'] ?? 0} Info
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Tabs: Findings / Refactored Code */}
-                        <Tabs
-                          value={resultTab}
-                          onValueChange={setResultTab}
-                          className="w-full"
-                        >
-                          <TabsList className="bg-gray-800/60 border border-gray-700/40 w-full">
-                            <TabsTrigger
-                              value="findings"
-                              className="flex-1 text-xs data-[state=active]:bg-gray-700 data-[state=active]:text-white"
-                            >
-                              <VscIssues className="w-3.5 h-3.5 mr-1.5" />
-                              Findings ({findings.length})
-                            </TabsTrigger>
-                            <TabsTrigger
-                              value="refactored"
-                              className="flex-1 text-xs data-[state=active]:bg-gray-700 data-[state=active]:text-white"
-                            >
-                              <HiSparkles className="w-3.5 h-3.5 mr-1.5" />
-                              Refactored Code
-                            </TabsTrigger>
-                          </TabsList>
-
-                          {/* Findings Tab */}
-                          <TabsContent value="findings" className="mt-3 space-y-3">
-                            {findings.length > 0 ? (
-                              <>
-                                {/* Category filters */}
-                                <div className="space-y-2">
-                                  <div className="flex items-center gap-1.5 text-[11px] text-gray-500 uppercase tracking-wider font-semibold">
-                                    <VscFilter className="w-3 h-3" />
-                                    Category
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {CATEGORIES.map((cat) => {
-                                      const count = catCounts[cat] ?? 0
-                                      if (cat !== 'All' && count === 0) return null
-                                      return (
-                                        <button
-                                          key={cat}
-                                          onClick={() => setCategoryFilter(cat)}
-                                          className={`text-[11px] px-2.5 py-1 rounded-md border transition-all duration-150 flex items-center gap-1 ${categoryFilter === cat ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300' : 'bg-gray-800/40 border-gray-700/40 text-gray-400 hover:text-gray-300 hover:border-gray-600'}`}
-                                        >
-                                          {cat !== 'All' && getCategoryIcon(cat)}
-                                          {cat}
-                                          <span className="ml-0.5 text-[10px] opacity-60">
-                                            {count}
-                                          </span>
-                                        </button>
-                                      )
-                                    })}
-                                  </div>
-                                </div>
-
-                                {/* Severity filters */}
-                                <div className="space-y-2">
-                                  <div className="flex items-center gap-1.5 text-[11px] text-gray-500 uppercase tracking-wider font-semibold">
-                                    <VscSettingsGear className="w-3 h-3" />
-                                    Severity
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {SEVERITIES.map((sev) => {
-                                      const count = sevCounts[sev] ?? 0
-                                      if (sev !== 'All' && count === 0) return null
-                                      return (
-                                        <button
-                                          key={sev}
-                                          onClick={() => setSeverityFilter(sev)}
-                                          className={`text-[11px] px-2.5 py-1 rounded-md border transition-all duration-150 flex items-center gap-1 ${severityFilter === sev ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300' : 'bg-gray-800/40 border-gray-700/40 text-gray-400 hover:text-gray-300 hover:border-gray-600'}`}
-                                        >
-                                          {sev !== 'All' && getSeverityIcon(sev)}
-                                          {sev}
-                                          <span className="ml-0.5 text-[10px] opacity-60">
-                                            {count}
-                                          </span>
-                                        </button>
-                                      )
-                                    })}
-                                  </div>
-                                </div>
-
-                                <Separator className="bg-gray-800" />
-
-                                {/* Findings list */}
-                                <div className="space-y-2">
-                                  {filteredFindings.length > 0 ? (
-                                    filteredFindings.map((finding, index) => (
-                                      <FindingCard
-                                        key={`${finding?.title ?? ''}-${index}`}
-                                        finding={finding}
-                                      />
-                                    ))
-                                  ) : (
-                                    <div className="text-center py-8">
-                                      <VscFilter className="w-8 h-8 text-gray-700 mx-auto mb-2" />
-                                      <p className="text-sm text-gray-500">
-                                        No findings match the selected filters.
-                                      </p>
-                                      <button
-                                        onClick={() => {
-                                          setCategoryFilter('All')
-                                          setSeverityFilter('All')
-                                        }}
-                                        className="text-xs text-indigo-400 hover:text-indigo-300 mt-2 transition-colors"
-                                      >
-                                        Clear filters
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
-                              </>
-                            ) : (
-                              <div className="text-center py-8">
-                                <VscCheck className="w-8 h-8 text-green-500 mx-auto mb-2" />
-                                <p className="text-sm text-gray-300 font-medium">
-                                  No issues found
-                                </p>
-                                <p className="text-xs text-gray-500 mt-1">
-                                  Your code looks clean!
-                                </p>
-                              </div>
-                            )}
-                          </TabsContent>
-
-                          {/* Refactored Code Tab */}
-                          <TabsContent value="refactored" className="mt-3">
-                            {reviewResult?.refactored_code ? (
-                              <CodeBlock
-                                code={reviewResult.refactored_code}
-                                label="Refactored Code"
-                                showCopy
-                              />
-                            ) : (
-                              <div className="text-center py-8">
-                                <VscCode className="w-8 h-8 text-gray-700 mx-auto mb-2" />
-                                <p className="text-sm text-gray-500">
-                                  No refactored code available.
-                                </p>
-                              </div>
-                            )}
-                          </TabsContent>
-                        </Tabs>
-                      </div>
-                    </ScrollArea>
-                  )}
-                </CardContent>
-              </Card>
+          {/* Loading State */}
+          {loading && (
+            <div className="flex flex-col items-center justify-center py-16 gap-6">
+              <div className="relative">
+                <div className="w-16 h-16 rounded-full border-2 border-slate-700 border-t-emerald-500 animate-spin" />
+                <TbChartLine className="w-6 h-6 text-emerald-400 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+              </div>
+              <div className="text-center space-y-2">
+                <p className="text-slate-200 font-medium">{loadingMessage}</p>
+                <p className="text-slate-500 text-xs">This may take 30-60 seconds for comprehensive analysis</p>
+              </div>
+              <div className="w-full max-w-md">
+                <div className="h-1 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full animate-pulse" style={{ width: '60%' }} />
+                </div>
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* Error State */}
+          {!loading && error && (
+            <div className="flex flex-col items-center justify-center py-12 gap-4">
+              <div className="w-14 h-14 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+                <VscError className="w-7 h-7 text-red-400" />
+              </div>
+              <div className="text-center space-y-1 max-w-md">
+                <p className="text-slate-200 font-medium">Analysis Failed</p>
+                <p className="text-slate-500 text-sm">{error}</p>
+              </div>
+              <Button
+                onClick={handleAnalyze}
+                variant="outline"
+                className="border-slate-700 text-slate-300 hover:bg-slate-800 text-sm"
+              >
+                <FiRefreshCw className="w-4 h-4 mr-2" />
+                Retry Analysis
+              </Button>
+            </div>
+          )}
+
+          {/* Empty State */}
+          {!loading && !error && !result && (
+            <div className="flex flex-col items-center justify-center py-20 gap-5 text-center">
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/20 border border-emerald-500/20 flex items-center justify-center">
+                <BiLineChart className="w-10 h-10 text-emerald-400" />
+              </div>
+              <div className="space-y-2 max-w-sm">
+                <h3 className="text-slate-200 font-semibold text-lg">Ready to Analyze</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">
+                  Enter stock tickers above to analyze their latest annual reports and get AI-powered investment recommendations.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <span className="text-xs text-slate-500">Try analyzing:</span>
+                <button
+                  onClick={() => {
+                    setTickers('AAPL, NVDA, MSFT')
+                    setSelectedTickers(['AAPL', 'NVDA', 'MSFT'])
+                  }}
+                  className="text-xs text-emerald-400 hover:text-emerald-300 font-mono transition-colors"
+                >
+                  AAPL, NVDA, MSFT
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Results */}
+          {!loading && !error && result && (
+            <div className="space-y-5">
+              {/* Comparative Overview (if multiple stocks) */}
+              {stocks.length > 1 && (
+                <div className="space-y-3">
+                  <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                    <TbChartLine className="w-4 h-4 text-emerald-400" />
+                    Comparative Overview
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {stocks.map((stock, i) => (
+                      <Card key={stock?.ticker ?? i} className="bg-slate-800/40 border-slate-700/40 hover:border-slate-600/60 transition-all cursor-pointer" onClick={() => {
+                        const ticker = stock?.ticker ?? ''
+                        if (ticker) {
+                          setExpandedStocks(prev => ({ ...prev, [ticker]: !prev[ticker] }))
+                          const el = document.getElementById(`stock-${ticker}`)
+                          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }
+                      }}>
+                        <CardContent className="p-4">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-white text-sm">{stock?.ticker ?? '---'}</span>
+                              <Badge variant="outline" className={`text-[10px] border px-1.5 py-0 ${getRecommendationStyle(stock?.recommendation ?? '')}`}>
+                                {stock?.recommendation ?? 'N/A'}
+                              </Badge>
+                            </div>
+                            <ScoreRing score={stock?.overall_score ?? 0} size="sm" />
+                          </div>
+                          <p className="text-[11px] text-slate-400 truncate">{stock?.company_name ?? ''}</p>
+                          <div className="flex items-center justify-between mt-2">
+                            <span className="text-xs font-mono text-slate-300">{stock?.current_price ?? 'N/A'}</span>
+                            <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                              <FiTarget className="w-2.5 h-2.5" />
+                              {stock?.target_price ?? 'N/A'}
+                            </span>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+
+                  {/* Comparative Summary */}
+                  {result?.comparative_summary && (
+                    <Card className="bg-slate-800/30 border-slate-700/30">
+                      <CardContent className="p-4">
+                        <div className="flex items-center gap-2 mb-2">
+                          <VscInfo className="w-4 h-4 text-blue-400" />
+                          <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Comparative Summary</span>
+                        </div>
+                        <div className="text-sm text-slate-300 leading-relaxed">
+                          {renderMarkdown(result.comparative_summary)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              )}
+
+              {/* Individual Stock Cards */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                    <BiLineChart className="w-4 h-4 text-emerald-400" />
+                    Detailed Analysis
+                  </h2>
+                  {stocks.length > 1 && (
+                    <button
+                      onClick={() => {
+                        const allExpanded = stocks.every(s => expandedStocks[s?.ticker ?? ''])
+                        const next: Record<string, boolean> = {}
+                        stocks.forEach(s => {
+                          if (s?.ticker) next[s.ticker] = !allExpanded
+                        })
+                        setExpandedStocks(next)
+                      }}
+                      className="text-xs text-slate-400 hover:text-slate-200 transition-colors"
+                    >
+                      {stocks.every(s => expandedStocks[s?.ticker ?? '']) ? 'Collapse All' : 'Expand All'}
+                    </button>
+                  )}
+                </div>
+
+                {stocks.map((stock, i) => (
+                  <div key={stock?.ticker ?? i} id={`stock-${stock?.ticker ?? i}`}>
+                    <StockCard
+                      stock={stock}
+                      isExpanded={expandedStocks[stock?.ticker ?? ''] ?? true}
+                      onToggle={() => {
+                        const ticker = stock?.ticker ?? ''
+                        if (ticker) {
+                          setExpandedStocks(prev => ({ ...prev, [ticker]: !prev[ticker] }))
+                        }
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Single stock comparative summary */}
+              {stocks.length === 1 && result?.comparative_summary && (
+                <Card className="bg-slate-800/30 border-slate-700/30">
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <VscInfo className="w-4 h-4 text-blue-400" />
+                      <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">Overall Conclusion</span>
+                    </div>
+                    <div className="text-sm text-slate-300 leading-relaxed">
+                      {renderMarkdown(result.comparative_summary)}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Disclaimer */}
+              {result?.disclaimer && (
+                <div className="text-center py-4 border-t border-slate-800/50">
+                  <p className="text-[11px] text-slate-600 max-w-3xl mx-auto leading-relaxed">
+                    <VscWarning className="w-3 h-3 inline mr-1 relative -top-[1px]" />
+                    {result.disclaimer}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Agent Status */}
+          <AgentStatusBar loading={loading} />
         </main>
       </div>
     </ErrorBoundary>

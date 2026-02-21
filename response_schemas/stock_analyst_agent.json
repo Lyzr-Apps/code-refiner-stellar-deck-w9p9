@@ -1,0 +1,12 @@
+{
+  "agent_name": "Stock Annual Report Analyst",
+  "agent_type": "json",
+  "accessor": "json",
+  "has_module_outputs": false,
+  "schema": {
+    "stocks": "array of stock analysis objects with: ticker, company_name, sector, current_price, market_cap, recommendation (BUY/HOLD/SELL), confidence (High/Medium/Low), target_price, overall_score (0-100), summary, revenue_analysis, profitability, balance_sheet, cash_flow, valuation, moat_rating, moat_description, risk_factors (array), strengths (array)",
+    "comparative_summary": "string - comparative ranking if multiple stocks, or overall conclusion",
+    "disclaimer": "string - investment disclaimer"
+  },
+  "access_pattern": "result.response.result.stocks, result.response.result.comparative_summary, result.response.result.disclaimer"
+}

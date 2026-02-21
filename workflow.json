@@ -3,29 +3,29 @@
     {
       "id": "input_node",
       "type": "Input",
-      "label": "Java Code Input",
+      "label": "Stock Ticker Input",
       "nodeCategory": "input"
     },
     {
-      "id": "java_reviewer_agent",
+      "id": "stock_analyst_agent",
       "type": "Agent",
-      "label": "Java Code Reviewer Agent",
+      "label": "Stock Annual Report Analyst",
       "nodeCategory": "agent"
     },
     {
       "id": "output_node",
       "type": "Output",
-      "label": "Review Output",
+      "label": "Investment Analysis",
       "nodeCategory": "end"
     }
   ],
   "edges": [
     {
       "source": "input_node",
-      "target": "java_reviewer_agent"
+      "target": "stock_analyst_agent"
     },
     {
-      "source": "java_reviewer_agent",
+      "source": "stock_analyst_agent",
       "target": "output_node"
     }
   ]

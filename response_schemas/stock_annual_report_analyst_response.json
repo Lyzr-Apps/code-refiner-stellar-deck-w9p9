@@ -1,0 +1,118 @@
+{
+  "agent_name": "Stock Annual Report Analyst",
+  "agent_id": "699966470fc64800c899bcdb",
+  "description": "Analyzes annual reports from publicly traded companies, evaluating financial health, growth metrics, competitive positioning, risk factors, and management quality to provide actionable buy/hold/sell recommendations with confidence levels.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "stocks": [
+      {
+        "ticker": "string",
+        "company_name": "string",
+        "sector": "string",
+        "current_price": "string",
+        "market_cap": "string",
+        "recommendation": "string",
+        "confidence": "string",
+        "target_price": "string",
+        "overall_score": "number",
+        "summary": "string",
+        "revenue_analysis": {
+          "latest_revenue": "string",
+          "revenue_growth": "string",
+          "revenue_trend": "string"
+        },
+        "profitability": {
+          "gross_margin": "string",
+          "operating_margin": "string",
+          "net_margin": "string",
+          "eps": "string",
+          "roe": "string"
+        },
+        "balance_sheet": {
+          "total_debt": "string",
+          "debt_to_equity": "string",
+          "current_ratio": "string",
+          "cash_position": "string"
+        },
+        "cash_flow": {
+          "operating_cash_flow": "string",
+          "free_cash_flow": "string",
+          "fcf_yield": "string"
+        },
+        "valuation": {
+          "pe_ratio": "string",
+          "ps_ratio": "string",
+          "peg_ratio": "string",
+          "ev_ebitda": "string"
+        },
+        "moat_rating": "string",
+        "moat_description": "string",
+        "risk_factors": [
+          "string"
+        ],
+        "strengths": [
+          "string"
+        ]
+      }
+    ],
+    "comparative_summary": "string",
+    "disclaimer": "string"
+  },
+  "example_response": {
+    "stocks": [
+      {
+        "ticker": "Stock ticker symbol",
+        "company_name": "Full company name",
+        "sector": "Market sector",
+        "current_price": "Current stock price",
+        "market_cap": "Market capitalization",
+        "recommendation": "BUY, HOLD, or SELL",
+        "confidence": "High, Medium, or Low",
+        "target_price": "12-month price target",
+        "overall_score": 0,
+        "summary": "Brief investment thesis summary",
+        "revenue_analysis": {
+          "latest_revenue": "Latest annual revenue",
+          "revenue_growth": "YoY revenue growth rate",
+          "revenue_trend": "3-5 year revenue trend description"
+        },
+        "profitability": {
+          "gross_margin": "Gross profit margin",
+          "operating_margin": "Operating profit margin",
+          "net_margin": "Net profit margin",
+          "eps": "Earnings per share",
+          "roe": "Return on equity"
+        },
+        "balance_sheet": {
+          "total_debt": "Total debt",
+          "debt_to_equity": "Debt-to-equity ratio",
+          "current_ratio": "Current ratio",
+          "cash_position": "Cash and equivalents"
+        },
+        "cash_flow": {
+          "operating_cash_flow": "Operating cash flow",
+          "free_cash_flow": "Free cash flow",
+          "fcf_yield": "FCF yield percentage"
+        },
+        "valuation": {
+          "pe_ratio": "Price-to-earnings ratio",
+          "ps_ratio": "Price-to-sales ratio",
+          "peg_ratio": "PEG ratio",
+          "ev_ebitda": "EV/EBITDA ratio"
+        },
+        "moat_rating": "Competitive moat: Wide, Narrow, or None",
+        "moat_description": "Explanation of competitive advantages",
+        "risk_factors": [
+          "sample string"
+        ],
+        "strengths": [
+          "sample string"
+        ]
+      }
+    ],
+    "comparative_summary": "If multiple stocks analyzed, a comparative ranking and summary. If single stock, a brief overall conclusion.",
+    "disclaimer": "Standard investment disclaimer"
+  }
+}

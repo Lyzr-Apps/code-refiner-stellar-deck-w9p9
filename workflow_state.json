@@ -1,12 +1,12 @@
 {
   "agents": {
-    "java_code_reviewer_agent": {
-      "agent_id": "69996077c066ed107671ac09",
-      "name": "Java Code Reviewer Agent",
+    "stock_analyst_agent": {
+      "agent_id": "699966470fc64800c899bcdb",
+      "name": "Stock Annual Report Analyst",
       "type": "single",
       "model": "gpt-4.1",
       "provider": "openai",
-      "has_tools": false,
+      "has_tools": true,
       "has_voice": false,
       "has_image_output": false,
       "has_file_output": false,
