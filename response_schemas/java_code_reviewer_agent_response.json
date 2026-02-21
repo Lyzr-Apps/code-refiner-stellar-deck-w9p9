@@ -1,0 +1,38 @@
+{
+  "agent_name": "Java Code Reviewer Agent",
+  "agent_id": "69996077c066ed107671ac09",
+  "description": "Analyzes Java code for bugs, security vulnerabilities, performance issues, exception handling, SOLID principles, design patterns, and readability. Returns severity-rated findings with explanations and generates refactored code following Java best practices.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "overall_score": "number",
+    "summary": "string",
+    "findings": [
+      {
+        "category": "string",
+        "severity": "string",
+        "title": "string",
+        "problematic_code": "string",
+        "explanation": "string",
+        "suggested_fix": "string"
+      }
+    ],
+    "refactored_code": "string"
+  },
+  "example_response": {
+    "overall_score": 0,
+    "summary": "Brief summary of code strengths and weaknesses",
+    "findings": [
+      {
+        "category": "Category: Bug, Security, Performance, SOLID, Design Pattern, Exception Handling, or Readability",
+        "severity": "Severity level: Critical, Warning, or Info",
+        "title": "Short title describing the finding",
+        "problematic_code": "The problematic code snippet or line reference",
+        "explanation": "Clear explanation of why this is an issue",
+        "suggested_fix": "How to fix the issue"
+      }
+    ],
+    "refactored_code": "Fully refactored version of the code with all fixes applied"
+  }
+}

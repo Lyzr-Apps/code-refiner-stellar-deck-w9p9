@@ -1,0 +1,13 @@
+{
+  "agent_name": "Java Code Reviewer Agent",
+  "agent_type": "json",
+  "accessor": "json",
+  "has_module_outputs": false,
+  "schema": {
+    "overall_score": "number - Overall code quality score from 0-100",
+    "summary": "string - Brief summary of code strengths and weaknesses",
+    "findings": "array of objects with: category (string), severity (string: Critical/Warning/Info), title (string), problematic_code (string), explanation (string), suggested_fix (string)",
+    "refactored_code": "string - Fully refactored version of the code"
+  },
+  "access_pattern": "result.response.result.overall_score, result.response.result.summary, result.response.result.findings, result.response.result.refactored_code"
+}
